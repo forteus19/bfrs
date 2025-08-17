@@ -1,6 +1,6 @@
 use bytes::{Buf, BufMut, BytesMut};
 use enum_ordinalize::Ordinalize;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
 use uuid::Uuid;
 
@@ -8,7 +8,13 @@ pub type Deserializer<T> = fn(&mut BytesMut) -> T;
 pub type Serializer<T> = fn(&mut BytesMut, &T);
 
 pub trait PacketBuf {
+    fn get_bool(&mut self) -> bool;
     fn get_byte_array(&mut self) -> Vec<u8>;
+    fn get_hash_map<K: Eq + Hash, V>(
+        &mut self,
+        des_k: Deserializer<K>,
+        des_v: Deserializer<V>,
+    ) -> HashMap<K, V>;
     fn get_hash_set<T: Eq + Hash>(&mut self, des_t: Deserializer<T>) -> HashSet<T>;
     fn get_ordinal<T: Ordinalize<VariantType = u8>>(&mut self) -> T;
     fn get_string(&mut self) -> String;
@@ -17,7 +23,9 @@ pub trait PacketBuf {
 }
 
 pub trait PacketBufMut {
+    fn put_bool(&mut self, b: &bool);
     fn put_byte_array(&mut self, v: &Vec<u8>);
+    fn put_hash_map<K, V>(&mut self, m: &HashMap<K, V>, ser_k: Serializer<K>, ser_v: Serializer<V>);
     fn put_hash_set<T>(&mut self, s: &HashSet<T>, ser_t: Serializer<T>);
     fn put_ordinal<T: Ordinalize<VariantType = u8>>(&mut self, t: &T);
     fn put_string(&mut self, s: &String);
@@ -26,12 +34,33 @@ pub trait PacketBufMut {
 }
 
 impl PacketBuf for BytesMut {
+    fn get_bool(&mut self) -> bool {
+        match self.get_u8() {
+            0 => false,
+            1 => true,
+            _ => panic!("invalid bool value"),
+        }
+    }
+
     fn get_byte_array(&mut self) -> Vec<u8> {
         let length = self.get_i32();
         let mut data = vec![0u8; length as usize];
         self.try_copy_to_slice(&mut data)
             .expect("Not enough bytes in src to fill result");
         data
+    }
+
+    fn get_hash_map<K: Eq + Hash, V>(
+        &mut self,
+        des_k: Deserializer<K>,
+        des_v: Deserializer<V>,
+    ) -> HashMap<K, V> {
+        let length = self.get_i32();
+        let mut m = HashMap::with_capacity(length as usize);
+        for _ in 0..length {
+            m.insert(des_k(self), des_v(self));
+        }
+        m
     }
 
     fn get_hash_set<T: Eq + Hash>(&mut self, des_t: Deserializer<T>) -> HashSet<T> {
@@ -68,9 +97,26 @@ impl PacketBuf for BytesMut {
 }
 
 impl PacketBufMut for BytesMut {
+    fn put_bool(&mut self, b: &bool) {
+        self.put_u8(if *b { 1 } else { 0 });
+    }
+
     fn put_byte_array(&mut self, v: &Vec<u8>) {
         self.put_i32(v.len() as i32);
         self.put_slice(v);
+    }
+
+    fn put_hash_map<K, V>(
+        &mut self,
+        m: &HashMap<K, V>,
+        ser_k: Serializer<K>,
+        ser_v: Serializer<V>,
+    ) {
+        self.put_i32(m.len() as i32);
+        for e in m {
+            ser_k(self, e.0);
+            ser_v(self, e.1);
+        }
     }
 
     fn put_hash_set<T>(&mut self, s: &HashSet<T>, ser_t: Serializer<T>) {

@@ -2,7 +2,7 @@ use crate::buf::{PacketBuf, PacketBufMut};
 use crate::common::{ConnectionStatus, RequestType};
 use anyhow::{Ok, anyhow};
 use bytes::{Buf, BufMut, BytesMut};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use uuid::Uuid;
 
 const CLIENT_HEART_BEAT_ID: u32 = 0xB11DC662;
@@ -12,6 +12,7 @@ const CLIENT_REQUEST_ID: u32 = 0x24AD25D9;
 const CLOUD_CONNECTION_STATUS_ID: u32 = 0x155E3EAB;
 const CLOUD_DISCONNECTED_ID: u32 = 0x4D2F34BD;
 const CLOUD_HEART_BEAT_ID: u32 = 0x343884DB;
+const FEATURE_FLAGS_ID: u32 = 0x126FC399;
 
 #[derive(Debug)]
 pub enum Packet {
@@ -32,6 +33,9 @@ pub enum Packet {
         reason: String,
     },
     CloudHeartBeat,
+    FeatureFlags {
+        flags: HashMap<String, bool>,
+    },
 }
 
 impl Packet {
@@ -70,6 +74,10 @@ impl Packet {
                 Ok(Packet::CloudDisconnected { reason })
             }
             CLOUD_HEART_BEAT_ID => Ok(Packet::CloudHeartBeat),
+            FEATURE_FLAGS_ID => {
+                let flags = buf.get_hash_map(BytesMut::get_string, BytesMut::get_bool);
+                Ok(Packet::FeatureFlags { flags })
+            }
             _ => Err(anyhow!("invalid packet id: {:#08X}", id)),
         }
     }
@@ -97,6 +105,9 @@ impl Packet {
             Packet::CloudDisconnected { reason } => {
                 buf.put_string(reason);
             }
+            Packet::FeatureFlags { flags } => {
+                buf.put_hash_map(flags, BytesMut::put_string, BytesMut::put_bool);
+            }
             _ => {}
         }
     }
@@ -110,6 +121,7 @@ impl Packet {
             Packet::CloudConnectionStatus { .. } => CLOUD_CONNECTION_STATUS_ID,
             Packet::CloudDisconnected { .. } => CLOUD_DISCONNECTED_ID,
             Packet::CloudHeartBeat => CLOUD_HEART_BEAT_ID,
+            Packet::FeatureFlags { .. } => FEATURE_FLAGS_ID,
         }
     }
 }
