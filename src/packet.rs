@@ -15,6 +15,7 @@ const CLIENT_REQUEST_ID: u32 = 0x24AD25D9;
 const CLOUD_CONNECTION_STATUS_ID: u32 = 0x155E3EAB;
 const CLOUD_DISCONNECTED_ID: u32 = 0x4D2F34BD;
 const CLOUD_HEART_BEAT_ID: u32 = 0x343884DB;
+const EDIT_MOOD_ID: u32 = 0x7CBD2C36;
 const FEATURE_FLAGS_ID: u32 = 0x126FC399;
 const PUNISH_PLAYER_ID: u32 = 0xDE75FA51;
 const REQUESTED_PLAYER_DATA_ID: u32 = 0x12094CA3;
@@ -44,6 +45,9 @@ pub enum Packet {
         reason: String,
     },
     CloudHeartBeat,
+    EditMood {
+        mood: String,
+    },
     FeatureFlags {
         flags: HashMap<String, bool>,
     },
@@ -107,6 +111,10 @@ impl Packet {
                 Ok(Packet::CloudDisconnected { reason })
             }
             CLOUD_HEART_BEAT_ID => Ok(Packet::CloudHeartBeat),
+            EDIT_MOOD_ID => {
+                let mood = buf.get_string();
+                Ok(Packet::EditMood { mood })
+            }
             FEATURE_FLAGS_ID => {
                 let flags = buf.get_hash_map(BytesMut::get_string, BytesMut::get_bool);
                 Ok(Packet::FeatureFlags { flags })
@@ -162,6 +170,9 @@ impl Packet {
             Packet::CloudDisconnected { reason } => {
                 buf.put_string(reason);
             }
+            Packet::EditMood { mood } => {
+                buf.put_string(mood);
+            }
             Packet::FeatureFlags { flags } => {
                 buf.put_hash_map(flags, BytesMut::put_string, BytesMut::put_bool);
             }
@@ -191,6 +202,7 @@ impl Packet {
             Packet::CloudConnectionStatus { .. } => CLOUD_CONNECTION_STATUS_ID,
             Packet::CloudDisconnected { .. } => CLOUD_DISCONNECTED_ID,
             Packet::CloudHeartBeat => CLOUD_HEART_BEAT_ID,
+            Packet::EditMood { .. } => EDIT_MOOD_ID,
             Packet::FeatureFlags { .. } => FEATURE_FLAGS_ID,
             Packet::PunishPlayer { .. } => PUNISH_PLAYER_ID,
             Packet::RequestedPlayerData { .. } => REQUESTED_PLAYER_DATA_ID,
