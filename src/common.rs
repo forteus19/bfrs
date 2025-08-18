@@ -10,6 +10,16 @@ pub enum ConnectionStatus {
 
 #[repr(u8)]
 #[derive(Debug, Eq, Hash, Ordinalize, PartialEq)]
+pub enum PunishmentType {
+    Mute,
+    Warning,
+    CompetitiveBan,
+    MatchMakingBan,
+    CloudBan,
+}
+
+#[repr(u8)]
+#[derive(Debug, Eq, Hash, Ordinalize, PartialEq)]
 pub enum RequestType {
     None,
     PlayerData,
@@ -22,4 +32,29 @@ pub enum RequestType {
     ClanData,
     PlayerChallenges,
     PlayerStatus,
+}
+
+#[repr(u8)]
+#[derive(Debug, Eq, Hash, Ordinalize, PartialEq)]
+pub enum SearchGame {
+    Bootcamp,
+    Domination,
+    Conquest,
+    TeamDeathmatch,
+    GunGame,
+    FreeForAll,
+    Infected,
+    SurvivalGames,
+    TroubleTown,
+    Defusal,
+    MovieStudio,
+    Campaign,
+}
+
+#[repr(u8)]
+#[derive(Debug, Eq, Hash, Ordinalize, PartialEq)]
+pub enum SearchRegion {
+    All,
+    Europe,
+    UnitedStates,
 }

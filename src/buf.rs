@@ -2,6 +2,7 @@ use bytes::{Buf, BufMut, BytesMut};
 use enum_ordinalize::Ordinalize;
 use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use uuid::Uuid;
 
 pub type Deserializer<T> = fn(&mut BytesMut) -> T;
@@ -16,6 +17,8 @@ pub trait PacketBuf {
         des_v: Deserializer<V>,
     ) -> HashMap<K, V>;
     fn get_hash_set<T: Eq + Hash>(&mut self, des_t: Deserializer<T>) -> HashSet<T>;
+    fn get_java_date(&mut self) -> SystemTime;
+    fn get_option<T>(&mut self, des_t: Deserializer<T>) -> Option<T>;
     fn get_ordinal<T: Ordinalize<VariantType = u8>>(&mut self) -> T;
     fn get_string(&mut self) -> String;
     fn get_uuid(&mut self) -> Uuid;
@@ -27,6 +30,8 @@ pub trait PacketBufMut {
     fn put_byte_array(&mut self, v: &Vec<u8>);
     fn put_hash_map<K, V>(&mut self, m: &HashMap<K, V>, ser_k: Serializer<K>, ser_v: Serializer<V>);
     fn put_hash_set<T>(&mut self, s: &HashSet<T>, ser_t: Serializer<T>);
+    fn put_java_date(&mut self, t: SystemTime);
+    fn put_option<T>(&mut self, t: &Option<T>, ser_t: Serializer<T>);
     fn put_ordinal<T: Ordinalize<VariantType = u8>>(&mut self, t: &T);
     fn put_string(&mut self, s: &String);
     fn put_uuid(&mut self, u: &Uuid);
@@ -70,6 +75,23 @@ impl PacketBuf for BytesMut {
             s.insert(des_t(self));
         }
         s
+    }
+
+    fn get_java_date(&mut self) -> SystemTime {
+        let offset = self.get_i64();
+        if offset >= 0 {
+            UNIX_EPOCH + Duration::from_millis(offset as u64)
+        } else {
+            UNIX_EPOCH - Duration::from_millis((-offset) as u64)
+        }
+    }
+
+    fn get_option<T>(&mut self, des_t: Deserializer<T>) -> Option<T> {
+        if self.get_bool() {
+            Some(des_t(self))
+        } else {
+            None
+        }
     }
 
     fn get_ordinal<T: Ordinalize<VariantType = u8>>(&mut self) -> T {
@@ -123,6 +145,22 @@ impl PacketBufMut for BytesMut {
         self.put_i32(s.len() as i32);
         for t in s {
             ser_t(self, t);
+        }
+    }
+
+    fn put_java_date(&mut self, t: SystemTime) {
+        self.put_i64(t.duration_since(UNIX_EPOCH).unwrap().as_millis() as i64);
+    }
+
+    fn put_option<T>(&mut self, t: &Option<T>, ser_t: Serializer<T>) {
+        match t {
+            Some(value) => {
+                self.put_bool(&true);
+                ser_t(self, value)
+            }
+            None => {
+                self.put_bool(&false);
+            }
         }
     }
 

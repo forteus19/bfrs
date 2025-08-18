@@ -1,8 +1,10 @@
 use crate::buf::{PacketBuf, PacketBufMut};
 use crate::common::{ConnectionStatus, RequestType};
+use crate::player::PlayerDataContext;
 use anyhow::{Ok, anyhow};
 use bytes::{Buf, BufMut, BytesMut};
 use std::collections::{HashMap, HashSet};
+use std::fmt::Debug;
 use uuid::Uuid;
 
 const CLIENT_HEART_BEAT_ID: u32 = 0xB11DC662;
@@ -13,6 +15,8 @@ const CLOUD_CONNECTION_STATUS_ID: u32 = 0x155E3EAB;
 const CLOUD_DISCONNECTED_ID: u32 = 0x4D2F34BD;
 const CLOUD_HEART_BEAT_ID: u32 = 0x343884DB;
 const FEATURE_FLAGS_ID: u32 = 0x126FC399;
+const REQUESTED_PLAYER_DATA_ID: u32 = 0x12094CA3;
+const REQUESTED_PLAYER_DATA_SET_ID: u32 = 0x30F2102E;
 
 #[derive(Debug)]
 pub enum Packet {
@@ -35,6 +39,14 @@ pub enum Packet {
     CloudHeartBeat,
     FeatureFlags {
         flags: HashMap<String, bool>,
+    },
+    RequestedPlayerData {
+        uuid: Uuid,
+        data: Vec<u8>,
+    },
+    RequestedPlayerDataSet {
+        context: PlayerDataContext,
+        data_set: HashMap<Uuid, Vec<u8>>,
     },
 }
 
@@ -78,6 +90,16 @@ impl Packet {
                 let flags = buf.get_hash_map(BytesMut::get_string, BytesMut::get_bool);
                 Ok(Packet::FeatureFlags { flags })
             }
+            REQUESTED_PLAYER_DATA_ID => {
+                let uuid = buf.get_uuid();
+                let data = buf.get_byte_array();
+                Ok(Packet::RequestedPlayerData { uuid, data })
+            }
+            REQUESTED_PLAYER_DATA_SET_ID => {
+                let context = PlayerDataContext::from_bytes(buf);
+                let data_set = buf.get_hash_map(BytesMut::get_uuid, BytesMut::get_byte_array);
+                Ok(Packet::RequestedPlayerDataSet { context, data_set })
+            }
             _ => Err(anyhow!("invalid packet id: {:#08X}", id)),
         }
     }
@@ -108,6 +130,14 @@ impl Packet {
             Packet::FeatureFlags { flags } => {
                 buf.put_hash_map(flags, BytesMut::put_string, BytesMut::put_bool);
             }
+            Packet::RequestedPlayerData { uuid, data } => {
+                buf.put_uuid(uuid);
+                buf.put_byte_array(data);
+            }
+            Packet::RequestedPlayerDataSet { context, data_set } => {
+                context.put_bytes(buf);
+                buf.put_hash_map(data_set, BytesMut::put_uuid, BytesMut::put_byte_array);
+            }
             _ => {}
         }
     }
@@ -122,6 +152,8 @@ impl Packet {
             Packet::CloudDisconnected { .. } => CLOUD_DISCONNECTED_ID,
             Packet::CloudHeartBeat => CLOUD_HEART_BEAT_ID,
             Packet::FeatureFlags { .. } => FEATURE_FLAGS_ID,
+            Packet::RequestedPlayerData { .. } => REQUESTED_PLAYER_DATA_ID,
+            Packet::RequestedPlayerDataSet { .. } => REQUESTED_PLAYER_DATA_SET_ID,
         }
     }
 }
