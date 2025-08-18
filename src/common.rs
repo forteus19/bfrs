@@ -10,12 +10,35 @@ pub enum ConnectionStatus {
 
 #[repr(u8)]
 #[derive(Debug, Eq, Hash, Ordinalize, PartialEq)]
+pub enum PopupType {
+    Success,
+    Fail,
+    Update,
+    Rules,
+    DiscordLink,
+}
+
+#[repr(u8)]
+#[derive(Debug, Eq, Hash, Ordinalize, PartialEq)]
 pub enum PunishmentType {
     Mute,
     Warning,
     CompetitiveBan,
     MatchMakingBan,
     CloudBan,
+}
+
+#[repr(u8)]
+#[derive(Debug, Eq, Hash, Ordinalize, PartialEq)]
+pub enum ReportType {
+    ChatAbuse,
+    VoiceChatAbuse,
+    Cheating,
+    Exploiting,
+    BadName,
+    BadMood,
+    BadSkin,
+    BadClan,
 }
 
 #[repr(u8)]

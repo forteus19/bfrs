@@ -1,5 +1,5 @@
 use crate::buf::{PacketBuf, PacketBufMut};
-use crate::common::{ConnectionStatus, RequestType};
+use crate::common::{ConnectionStatus, PopupType, ReportType, RequestType};
 use crate::player::PlayerDataContext;
 use anyhow::{Ok, anyhow};
 use bytes::{Buf, BufMut, BytesMut};
@@ -10,11 +10,13 @@ use uuid::Uuid;
 const CLIENT_HEART_BEAT_ID: u32 = 0xB11DC662;
 const CLIENT_LOGIN_ID: u32 = 0x6CD45F04;
 const CLIENT_LOGOUT_ID: u32 = 0x69AA521D;
+const CLIENT_MESSAGE_POPUP_ID: u32 = 0x70AEE1C6;
 const CLIENT_REQUEST_ID: u32 = 0x24AD25D9;
 const CLOUD_CONNECTION_STATUS_ID: u32 = 0x155E3EAB;
 const CLOUD_DISCONNECTED_ID: u32 = 0x4D2F34BD;
 const CLOUD_HEART_BEAT_ID: u32 = 0x343884DB;
 const FEATURE_FLAGS_ID: u32 = 0x126FC399;
+const PUNISH_PLAYER_ID: u32 = 0xDE75FA51;
 const REQUESTED_PLAYER_DATA_ID: u32 = 0x12094CA3;
 const REQUESTED_PLAYER_DATA_SET_ID: u32 = 0x30F2102E;
 
@@ -26,6 +28,11 @@ pub enum Packet {
         port: i32,
     },
     ClientLogout,
+    ClientMessagePopup {
+        title: String,
+        message: String,
+        popup_type: PopupType,
+    },
     ClientRequest {
         types: HashSet<RequestType>,
         identifiable_types: Vec<(Uuid, HashSet<RequestType>)>,
@@ -39,6 +46,10 @@ pub enum Packet {
     CloudHeartBeat,
     FeatureFlags {
         flags: HashMap<String, bool>,
+    },
+    PunishPlayer {
+        uuid: Uuid,
+        report_type: ReportType,
     },
     RequestedPlayerData {
         uuid: Uuid,
@@ -65,6 +76,16 @@ impl Packet {
                 Ok(Packet::ClientLogin { token, port })
             }
             CLIENT_LOGOUT_ID => Ok(Packet::ClientLogout),
+            CLIENT_MESSAGE_POPUP_ID => {
+                let title = buf.get_string();
+                let message = buf.get_string();
+                let popup_type = buf.get_ordinal();
+                Ok(Packet::ClientMessagePopup {
+                    title,
+                    message,
+                    popup_type,
+                })
+            }
             CLIENT_REQUEST_ID => {
                 let types = buf.get_hash_set(BytesMut::get_ordinal);
                 let identifiable_types = buf.get_vec(|b| {
@@ -89,6 +110,11 @@ impl Packet {
             FEATURE_FLAGS_ID => {
                 let flags = buf.get_hash_map(BytesMut::get_string, BytesMut::get_bool);
                 Ok(Packet::FeatureFlags { flags })
+            }
+            PUNISH_PLAYER_ID => {
+                let uuid = buf.get_uuid();
+                let report_type = buf.get_ordinal();
+                Ok(Packet::PunishPlayer { uuid, report_type })
             }
             REQUESTED_PLAYER_DATA_ID => {
                 let uuid = buf.get_uuid();
@@ -121,6 +147,15 @@ impl Packet {
                     b.put_hash_set(&t.1, BytesMut::put_ordinal);
                 });
             }
+            Packet::ClientMessagePopup {
+                title,
+                message,
+                popup_type,
+            } => {
+                buf.put_string(title);
+                buf.put_string(message);
+                buf.put_ordinal(popup_type);
+            }
             Packet::CloudConnectionStatus { status } => {
                 buf.put_ordinal(status);
             }
@@ -129,6 +164,10 @@ impl Packet {
             }
             Packet::FeatureFlags { flags } => {
                 buf.put_hash_map(flags, BytesMut::put_string, BytesMut::put_bool);
+            }
+            Packet::PunishPlayer { uuid, report_type } => {
+                buf.put_uuid(uuid);
+                buf.put_ordinal(report_type);
             }
             Packet::RequestedPlayerData { uuid, data } => {
                 buf.put_uuid(uuid);
@@ -147,11 +186,13 @@ impl Packet {
             Packet::ClientHeartBeat => CLIENT_HEART_BEAT_ID,
             Packet::ClientLogin { .. } => CLIENT_LOGIN_ID,
             Packet::ClientLogout => CLIENT_LOGOUT_ID,
+            Packet::ClientMessagePopup { .. } => CLIENT_MESSAGE_POPUP_ID,
             Packet::ClientRequest { .. } => CLIENT_REQUEST_ID,
             Packet::CloudConnectionStatus { .. } => CLOUD_CONNECTION_STATUS_ID,
             Packet::CloudDisconnected { .. } => CLOUD_DISCONNECTED_ID,
             Packet::CloudHeartBeat => CLOUD_HEART_BEAT_ID,
             Packet::FeatureFlags { .. } => FEATURE_FLAGS_ID,
+            Packet::PunishPlayer { .. } => PUNISH_PLAYER_ID,
             Packet::RequestedPlayerData { .. } => REQUESTED_PLAYER_DATA_ID,
             Packet::RequestedPlayerDataSet { .. } => REQUESTED_PLAYER_DATA_SET_ID,
         }
