@@ -19,6 +19,7 @@ const EDIT_MOOD_ID: u32 = 0x7CBD2C36;
 const FEATURE_FLAGS_ID: u32 = 0x126FC399;
 const FRIEND_POKE_ID: u32 = 0x239A5DB7;
 const NOTIFICATION_FROM_CLOUD_ID: u32 = 0xF9459A9D;
+const PLAYER_RANDOM_DROP_ID: u32 = 0xFDD57E2F;
 const PUNISH_PLAYER_ID: u32 = 0xDE75FA51;
 const REQUESTED_PLAYER_DATA_ID: u32 = 0x12094CA3;
 const REQUESTED_PLAYER_DATA_SET_ID: u32 = 0x30F2102E;
@@ -60,6 +61,9 @@ pub enum Packet {
     NotificationFromCloud {
         message: String,
         notification_type: NotificationType,
+    },
+    PlayerRandomDrop {
+        uuid: Uuid,
     },
     PunishPlayer {
         uuid: Uuid,
@@ -142,6 +146,10 @@ impl Packet {
                     notification_type,
                 })
             }
+            PLAYER_RANDOM_DROP_ID => {
+                let uuid = buf.get_uuid();
+                Ok(Packet::PlayerRandomDrop { uuid })
+            }
             PUNISH_PLAYER_ID => {
                 let uuid = buf.get_uuid();
                 let report_type = buf.get_ordinal();
@@ -210,6 +218,9 @@ impl Packet {
                 buf.put_string(message);
                 buf.put_ordinal(notification_type);
             }
+            Packet::PlayerRandomDrop { uuid } => {
+                buf.put_uuid(uuid);
+            }
             Packet::PunishPlayer { uuid, report_type } => {
                 buf.put_uuid(uuid);
                 buf.put_ordinal(report_type);
@@ -240,6 +251,7 @@ impl Packet {
             Packet::FeatureFlags { .. } => FEATURE_FLAGS_ID,
             Packet::FriendPoke { .. } => FRIEND_POKE_ID,
             Packet::NotificationFromCloud { .. } => NOTIFICATION_FROM_CLOUD_ID,
+            Packet::PlayerRandomDrop { .. } => PLAYER_RANDOM_DROP_ID,
             Packet::PunishPlayer { .. } => PUNISH_PLAYER_ID,
             Packet::RequestedPlayerData { .. } => REQUESTED_PLAYER_DATA_ID,
             Packet::RequestedPlayerDataSet { .. } => REQUESTED_PLAYER_DATA_SET_ID,
