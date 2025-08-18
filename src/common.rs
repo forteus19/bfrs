@@ -10,6 +10,22 @@ pub enum ConnectionStatus {
 
 #[repr(u8)]
 #[derive(Debug, Eq, Hash, Ordinalize, PartialEq)]
+pub enum NotificationType {
+    None,
+    FriendLogins,
+    FriendRequests,
+    FriendPoke,
+    FriendRankUps,
+    FriendPrestige,
+    RankUps,
+    Achievements,
+    DailyChallenge,
+    PartyInvites,
+    ClanInvites,
+}
+
+#[repr(u8)]
+#[derive(Debug, Eq, Hash, Ordinalize, PartialEq)]
 pub enum PopupType {
     Success,
     Fail,

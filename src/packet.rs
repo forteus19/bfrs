@@ -1,5 +1,5 @@
 use crate::buf::{PacketBuf, PacketBufMut};
-use crate::common::{ConnectionStatus, PopupType, ReportType, RequestType};
+use crate::common::{ConnectionStatus, NotificationType, PopupType, ReportType, RequestType};
 use crate::player::PlayerDataContext;
 use anyhow::{Ok, anyhow};
 use bytes::{Buf, BufMut, BytesMut};
@@ -17,6 +17,8 @@ const CLOUD_DISCONNECTED_ID: u32 = 0x4D2F34BD;
 const CLOUD_HEART_BEAT_ID: u32 = 0x343884DB;
 const EDIT_MOOD_ID: u32 = 0x7CBD2C36;
 const FEATURE_FLAGS_ID: u32 = 0x126FC399;
+const FRIEND_POKE_ID: u32 = 0x239A5DB7;
+const NOTIFICATION_FROM_CLOUD_ID: u32 = 0xF9459A9D;
 const PUNISH_PLAYER_ID: u32 = 0xDE75FA51;
 const REQUESTED_PLAYER_DATA_ID: u32 = 0x12094CA3;
 const REQUESTED_PLAYER_DATA_SET_ID: u32 = 0x30F2102E;
@@ -50,6 +52,14 @@ pub enum Packet {
     },
     FeatureFlags {
         flags: HashMap<String, bool>,
+    },
+    FriendPoke {
+        uuid: Uuid,
+        message: String,
+    },
+    NotificationFromCloud {
+        message: String,
+        notification_type: NotificationType,
     },
     PunishPlayer {
         uuid: Uuid,
@@ -119,6 +129,19 @@ impl Packet {
                 let flags = buf.get_hash_map(BytesMut::get_string, BytesMut::get_bool);
                 Ok(Packet::FeatureFlags { flags })
             }
+            FRIEND_POKE_ID => {
+                let uuid = buf.get_uuid();
+                let message = buf.get_string();
+                Ok(Packet::FriendPoke { uuid, message })
+            }
+            NOTIFICATION_FROM_CLOUD_ID => {
+                let message = buf.get_string();
+                let notification_type = buf.get_ordinal();
+                Ok(Packet::NotificationFromCloud {
+                    message,
+                    notification_type,
+                })
+            }
             PUNISH_PLAYER_ID => {
                 let uuid = buf.get_uuid();
                 let report_type = buf.get_ordinal();
@@ -176,6 +199,17 @@ impl Packet {
             Packet::FeatureFlags { flags } => {
                 buf.put_hash_map(flags, BytesMut::put_string, BytesMut::put_bool);
             }
+            Packet::FriendPoke { uuid, message } => {
+                buf.put_uuid(uuid);
+                buf.put_string(message);
+            }
+            Packet::NotificationFromCloud {
+                message,
+                notification_type,
+            } => {
+                buf.put_string(message);
+                buf.put_ordinal(notification_type);
+            }
             Packet::PunishPlayer { uuid, report_type } => {
                 buf.put_uuid(uuid);
                 buf.put_ordinal(report_type);
@@ -204,6 +238,8 @@ impl Packet {
             Packet::CloudHeartBeat => CLOUD_HEART_BEAT_ID,
             Packet::EditMood { .. } => EDIT_MOOD_ID,
             Packet::FeatureFlags { .. } => FEATURE_FLAGS_ID,
+            Packet::FriendPoke { .. } => FRIEND_POKE_ID,
+            Packet::NotificationFromCloud { .. } => NOTIFICATION_FROM_CLOUD_ID,
             Packet::PunishPlayer { .. } => PUNISH_PLAYER_ID,
             Packet::RequestedPlayerData { .. } => REQUESTED_PLAYER_DATA_ID,
             Packet::RequestedPlayerDataSet { .. } => REQUESTED_PLAYER_DATA_SET_ID,
