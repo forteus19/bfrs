@@ -7,6 +7,8 @@ use std::collections::{HashMap, HashSet};
 use std::fmt::Debug;
 use uuid::Uuid;
 
+const CLAN_KICK_ID: u32 = 0x862662D6;
+const CLAN_INVITE_ID: u32 = 0xA040CE74;
 const CLIENT_HEART_BEAT_ID: u32 = 0xB11DC662;
 const CLIENT_LOGIN_ID: u32 = 0x6CD45F04;
 const CLIENT_LOGOUT_ID: u32 = 0x69AA521D;
@@ -26,6 +28,12 @@ const REQUESTED_PLAYER_DATA_SET_ID: u32 = 0x30F2102E;
 
 #[derive(Debug)]
 pub enum Packet {
+    ClanKick {
+        player: String,
+    },
+    ClanInvite {
+        player: String,
+    },
     ClientHeartBeat,
     ClientLogin {
         token: String,
@@ -87,6 +95,14 @@ impl Packet {
 
         let id = buf.get_u32();
         match id {
+            CLAN_KICK_ID => {
+                let player = buf.get_string();
+                Ok(Packet::ClanKick { player })
+            }
+            CLAN_INVITE_ID => {
+                let player = buf.get_string();
+                Ok(Packet::ClanInvite { player })
+            }
             CLIENT_HEART_BEAT_ID => Ok(Packet::ClientHeartBeat),
             CLIENT_LOGIN_ID => {
                 let token = buf.get_string();
@@ -172,6 +188,12 @@ impl Packet {
     pub(crate) fn put_bytes(&self, buf: &mut BytesMut) {
         buf.put_u32(self.get_id());
         match self {
+            Packet::ClanKick { player } => {
+                buf.put_string(player);
+            }
+            Packet::ClanInvite { player } => {
+                buf.put_string(player);
+            }
             Packet::ClientLogin { token, port } => {
                 buf.put_string(token);
                 buf.put_i32(*port);
@@ -239,6 +261,8 @@ impl Packet {
 
     fn get_id(&self) -> u32 {
         match self {
+            Packet::ClanKick { .. } => CLAN_KICK_ID,
+            Packet::ClanInvite { .. } => CLAN_INVITE_ID,
             Packet::ClientHeartBeat => CLIENT_HEART_BEAT_ID,
             Packet::ClientLogin { .. } => CLIENT_LOGIN_ID,
             Packet::ClientLogout => CLIENT_LOGOUT_ID,
